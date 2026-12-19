@@ -1,0 +1,37 @@
+[package]
+name = "lumos"
+version = "0.1.0"
+description = "A light for your desk: a small Wi-Fi cube that shows when you're on air, your time at the PC and the weather"
+authors = ["Mohammad Wajih"]
+license = "MIT"
+repository = "https://github.com/wajenaqv/lumos"
+edition = "2024"
+
+[lib]
+# not "lumos": on Windows the library's name must differ from the program's
+name = "lumos_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+fontdue = "0.9"
+ureq = { version = "2", features = ["json"] }
+
+[target."cfg(windows)".dependencies]
+windows = { version = "0.61", features = [
+  "Foundation", "Foundation_Collections", "Media_Control",
+  "Win32_Foundation", "Win32_Media_Audio", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant",
+  "Win32_System_Threading", "Win32_System_SystemInformation", "Win32_System_Time", "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock",
+] }
+
+[profile.release]
+strip = true
+lto = true

@@ -1,0 +1,22 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+# the prototype's own data: Discord keys and tokens, time at the PC
+data/
+*.key
+.env
+firmware/build/
+firmware/sdkconfig.old
+firmware/managed_components/
+tools/fxsim/*.exe
+tools/fxsim/*.obj
+tools/fxsim/*.raw
+CLAUDE.local.md
+# the prototype and design scratch (personal paths and places): kept out of the repo
+proto/
+design/
+brand/.screens/
+public/fonts/
+# the Runiga font: licensed to the owner, never published (only outlines and pictures are)
+assets/fonts/

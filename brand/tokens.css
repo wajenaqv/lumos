@@ -1,0 +1,23 @@
+/* Lumos brand tokens: night, paper and one light; Runiga + JetBrains Mono.
+   See BRAND.md for how to use them. */
+:root {
+  /* the window: lightless */
+  --lumos-night: #0a0a0d;     /* page */
+  --lumos-surface: #121217;   /* fields, raised */
+  --lumos-hairline: #22232c;  /* dividers, edges */
+  --lumos-paper: #ecedf2;     /* text, chosen controls */
+  --lumos-grey: #a3a8b5;      /* labels */
+  --lumos-dim: #8a8f9c;       /* hints, captions (4.5:1 on night) */
+  /* the light: only in the cube's frame, its preview and the swatches */
+  --lumos-neon-red: #ff1428;
+  --lumos-neon-pink: #ff3ca0;
+  /* the cube's states */
+  --lumos-on-air: #ff281e;    /* the on air panel, to #ff5f37 */
+  --lumos-ink: #1e0404;       /* letters on the on air panel */
+  --lumos-amber: #ffb03c;     /* muted */
+  --lumos-violet: #9678ff;    /* deafened */
+  --lumos-blurple: #5865f2;   /* a Discord message */
+
+  --lumos-display: "Runiga", "Didot", "Bodoni MT", serif; /* wordmark, section names */
+  --lumos-text: "JetBrains Mono", ui-monospace, monospace; /* everything else */
+}

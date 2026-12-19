@@ -21,7 +21,7 @@ const PRESETS = [
   ["Red", [255, 30, 30], [255, 30, 30]],
   ["Red, white", [255, 60, 50], [255, 255, 255]],
   ["White", [235, 235, 240], [235, 235, 240]],
-  ["Blue, orange", [40, 100, 255], [255, 130, 60]],
+  ["Contrast", [40, 100, 255], [255, 130, 60]],
 ];
 
 let app = null; // the last state the app gave
@@ -333,6 +333,57 @@ function fill() {
   placeView();
 }
 
+// ---------- today, minute by minute ----------
+
+const NS = "http://www.w3.org/2000/svg";
+// the hours along the strip: the day starts at 4 am
+(function hours() {
+  const box = $("#day-hours");
+  for (let h = 0; h <= 24; h += 4) {
+    const clock = (4 + h) % 24;
+    const label = h === 24 ? "" : clock === 0 ? "midnight" : clock === 12 ? "noon" : clock < 12 ? `${clock} am` : `${clock - 12} pm`;
+    if (!label) continue;
+    const span = Object.assign(document.createElement("span"), { textContent: label });
+    span.style.left = `${(h / 24) * 100}%`;
+    box.append(span);
+  }
+})();
+
+let dayKey = "";
+function day(timeline, now) {
+  const key = timeline.join("") + "|" + now;
+  if (key === dayKey) return;
+  dayKey = key;
+  const svg = $("#day");
+  svg.textContent = "";
+  const cls = { 1: "t-away", 2: "t-here", 3: "t-air" };
+  let air = 0;
+  // one rectangle for each run of the same state
+  for (let i = 0; i < timeline.length; ) {
+    const v = timeline[i];
+    let j = i + 1;
+    while (j < timeline.length && timeline[j] === v) j++;
+    if (v === 3) air += j - i;
+    if (cls[v]) {
+      const r = document.createElementNS(NS, "rect");
+      r.setAttribute("x", i);
+      r.setAttribute("width", j - i);
+      r.setAttribute("y", v === 1 ? 7 : 0);
+      r.setAttribute("height", v === 1 ? 6 : 20);
+      r.setAttribute("class", cls[v]);
+      svg.append(r);
+    }
+    i = j;
+  }
+  const n = document.createElementNS(NS, "rect");
+  n.setAttribute("x", Math.max(0, now - 1));
+  n.setAttribute("width", 2);
+  n.setAttribute("height", 20);
+  n.setAttribute("class", "t-now");
+  svg.append(n);
+  $("#day-total").textContent = `${dur(app.minutes_today)} at the PC${air ? ` · ${dur(air)} on air` : ""}`;
+}
+
 // ---------- what the app says ----------
 
 async function refresh() {
@@ -366,6 +417,7 @@ async function refresh() {
   $("#sum-discord").textContent = linked ? (d.in_voice ? `${d.channel || "voice"} · ${d.deaf ? "deafened" : d.mute ? "muted" : "live"}` : "linked · not in voice") : settings.discord.client_id ? d.note || "linking…" : "not linked";
   $("#sum-time").textContent = `${dur(app.minutes_today)} today · ${app.present ? "here" : "away"}`;
   $("#today-big").textContent = dur(app.minutes_today);
+  day(app.timeline || [], app.minute_now || 0);
   $("#sum-cube").textContent = c.connected ? `connected · ${c.address}` : "not connected";
   const hasKeys = !!settings.discord.client_id;
   $("#discord-linked").hidden = !hasKeys;

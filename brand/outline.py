@@ -59,7 +59,7 @@ for name, colour in (("wordmark.svg", "#0E0E12"), ("wordmark-light.svg", "#ECEDF
     )
 
 # the app's section names: path data in font units, with the box from the ascender to the descender
-HEADINGS = ["Lumos", "Light", "Weather", "On air", "Discord", "Time at the PC", "Cube", "App"]
+HEADINGS = ["Lumos", "Light", "Weather", "On air", "Discord", "Time", "Time at the PC", "Cube", "App"]
 out = {"unitsPerEm": upm, "ascent": hhea.ascent, "descent": hhea.descent, "words": {}}
 for text in HEADINGS:
     names = WORD if text == "Lumos" else names_for(text)

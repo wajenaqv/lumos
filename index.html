@@ -19,7 +19,7 @@
     <button data-go="weather"><h2>Weather</h2><small id="sum-weather"></small></button>
     <button data-go="onair"><h2>On air</h2><small id="sum-onair"></small></button>
     <button data-go="discord"><h2>Discord</h2><small id="sum-discord"></small></button>
-    <button data-go="time"><h2>Time at the PC</h2><small id="sum-time"></small></button>
+    <button data-go="time"><h2>Time</h2><small id="sum-time"></small></button>
     <button data-go="cube"><h2>Cube</h2><small id="sum-cube"></small></button>
   </nav>
 
@@ -133,5 +133,12 @@
     </section>
   </div>
 </main>
+
+<!-- today, from 4 am: when you were here, away, or on air -->
+<footer class="day" aria-label="Today">
+  <div class="day-head"><span>Today</span><span id="day-total"></span><span class="key"><i class="k-here"></i>here <i class="k-air"></i>on air <i class="k-away"></i>away</span></div>
+  <svg id="day" preserveAspectRatio="none" viewBox="0 0 1440 20" role="img" aria-label="Today's timeline"></svg>
+  <div class="day-hours" id="day-hours"></div>
+</footer>
 </body>
 </html>

@@ -106,6 +106,14 @@ fn save_settings(app: &AppHandle, s: &Settings) {
 struct Today {
     day: String,
     seconds: f64,
+    /// the day minute by minute from 4 am: 0 nothing known (Lumos wasn't running), 1 away, 2 here, 3 on air
+    #[serde(default)]
+    minutes: Vec<u8>,
+}
+
+/// Minutes since the day started (4 am), 0..1440.
+fn minute_now() -> usize {
+    ((now_s() as i64 + local_offset_s() - 4 * 3600).rem_euclid(86400) / 60) as usize
 }
 
 /// The day the count belongs to: it starts again at 4 in the morning.
@@ -321,10 +329,13 @@ fn engine(l: Arc<Lumos>, wake: Receiver<()>, hello: Receiver<()>) {
             let playing = *l.playing.lock().unwrap();
             let limit = set.away_minutes.max(1) as u64 * 60 * if playing { 6 } else { 1 };
             let here = idle < limit;
+            // (not a screen tried out from the window; and before taking today: want() reads it)
+            let trying = l.trying.lock().unwrap().as_ref().is_some_and(|(_, until)| Instant::now() < *until);
+            let on_air = !trying && matches!(l.want(), Screen::OnAir(..));
             let mut t = l.today.lock().unwrap();
             let day = day_now();
             if t.day != day {
-                *t = Today { day, seconds: 0.0 };
+                *t = Today { day, seconds: 0.0, minutes: Vec::new() };
                 since_touch = 0.0;
             }
             if idle < 4 {
@@ -339,6 +350,13 @@ fn engine(l: Arc<Lumos>, wake: Receiver<()>, hello: Receiver<()>) {
                 since_touch = 0.0;
             }
             *present = here;
+            // the timeline: on air wins over here, here over away, within a minute
+            let state = if on_air { 3 } else if here { 2 } else { 1 };
+            t.minutes.resize(1440, 0);
+            let m = minute_now();
+            if state > t.minutes[m] {
+                t.minutes[m] = state;
+            }
         }
         if last_save.elapsed() >= Duration::from_secs(60) {
             last_save = Instant::now();
@@ -405,6 +423,9 @@ struct AppState {
     weather_note: String,
     minutes_today: u32,
     present: bool,
+    /// today from 4 am, a byte a minute (see Today), and the minute it is now
+    timeline: Vec<u8>,
+    minute_now: usize,
     microphone: Vec<String>,
     autostart: bool,
     version: String,
@@ -418,13 +439,17 @@ fn state(app: AppHandle, l: tauri::State<Arc<Lumos>>) -> AppState {
     if !settings.discord.client_secret.is_empty() {
         settings.discord.client_secret = "\u{2022}".repeat(12);
     }
+    // (one look at today: two locks in one expression would wait on each other)
+    let today = l.today.lock().unwrap().clone();
     AppState {
         settings,
         cube: l.cube.state(),
         discord: l.discord.voice.lock().unwrap().clone(),
         weather: l.weather.lock().unwrap().clone(),
         weather_note: l.weather_note.lock().unwrap().clone(),
-        minutes_today: (l.today.lock().unwrap().seconds / 60.0) as u32,
+        minutes_today: (today.seconds / 60.0) as u32,
+        timeline: today.minutes,
+        minute_now: minute_now(),
         present: *l.present.lock().unwrap(),
         microphone: l.microphone.lock().unwrap().clone(),
         autostart: app.autolaunch().is_enabled().unwrap_or(false),
@@ -614,7 +639,7 @@ pub fn run() {
             }
             let data = handle.path().app_data_dir().unwrap_or_else(|_| PathBuf::from("."));
             let today: Today = std::fs::read_to_string(data.join("time.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-            let today = if today.day == day_now() { today } else { Today { day: day_now(), seconds: 0.0 } };
+            let today = if today.day == day_now() { today } else { Today { day: day_now(), seconds: 0.0, minutes: Vec::new() } };
 
             let (wake_tx, wake_rx) = channel();
             let (weather_tx, weather_rx) = channel();

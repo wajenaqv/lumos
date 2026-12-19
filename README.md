@@ -50,7 +50,7 @@ The firmware is installed over Wi-Fi through the clock's own update page: no cab
 
 ### 1. The firmware
 
-1. Build it (see `firmware/`) or take `SDC2_lumos-<version>.bin` from the latest release. The file name must start with `SDC2`.
+1. Take `SDC2_lumos-<version>.bin` from the [latest release](https://github.com/wajenaqv/lumos/releases/latest), or build it (see `firmware/`). The file name must start with `SDC2`.
 2. Open the clock's address in a browser on the same Wi-Fi, choose the firmware update, and upload the file. If it says *Not enough OTA partition space*, unplug the clock, plug it back in, wait for the weather to show, and try again.
 3. The clock restarts into Lumos. Its status screen shows its address.
 4. On that address's page, set the **PC address** to your PC's local address (the Lumos app shows it under *Cube*).
@@ -59,7 +59,15 @@ The firmware is installed over Wi-Fi through the clock's own update page: no cab
 
 ### 2. The app
 
-Run the installer from the latest release. Lumos starts with Windows and lives in the tray. The cube connects to it by itself.
+Paste this into PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/wajenaqv/lumos/main/install.ps1 | iex
+```
+
+It installs the latest release for your user only (no admin) and starts it. Or download `Lumos_<version>_x64-setup.exe` from the [latest release](https://github.com/wajenaqv/lumos/releases/latest) and run it: it isn't code-signed, so Windows shows **"Windows protected your PC"**; choose **More info**, then **Run anyway**.
+
+Lumos starts with Windows and lives in the tray. The cube connects to it by itself.
 
 In the window, pick:
 - **Light:** the frame's colours and the brightness

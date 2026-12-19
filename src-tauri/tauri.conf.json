@@ -22,7 +22,7 @@
     "publisher": "Mohammad Wajih",
     "copyright": "© 2026 Mohammad Wajih. MIT License.",
     "category": "Utility",
-    "shortDescription": "A light for your desk",
+    "shortDescription": "A status light for your PC",
     "windows": {
       "nsis": {
         "installMode": "currentUser"

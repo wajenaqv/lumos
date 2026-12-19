@@ -157,8 +157,7 @@ def banner(w, h, path, wm_h, tagline_size):
     c.paste(refl, (x, y + size + int(h * 0.02)), ImageChops.multiply(refl.getchannel("A"), fade))
     wm = wordmark(wm_h)
     lx = int(w * 0.11)
-    c.paste(wm, (lx, int(h * 0.34)), wm)
-    d.text((lx + 4, int(h * 0.34) + wm_h + int(h * 0.06)), "A light for your desk.", font=mono(tagline_size), fill=GREY)
+    c.paste(wm, (lx, (h - wm.height) // 2), wm)
     c.save(path, quality=92)
 
 

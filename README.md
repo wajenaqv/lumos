@@ -4,8 +4,6 @@
 
 # Lumos
 
-***A light for your desk.***
-
 Lumos turns a small Wi-Fi weather cube into a quiet status light for your PC: a thin glowing
 frame, your time at the PC today and the weather; the whole screen red when you're on air;
 your Discord mute and voice state; and its own clock when the PC is off.

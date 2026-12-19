@@ -1,6 +1,6 @@
 # Lumos brand guide
 
-Lumos is a light for your desk. The idea: **one thin light in the dark.** A small cube's square frame glows softly; it tells you you're on air, how long you've been at the PC, what the sky is doing. Everything around the light stays quiet: no glow on controls, no motion for its own sake, nothing cute, nothing that looks like a terminal.
+Lumos turns a small Wi-Fi cube into a status light for your PC. The idea: **one thin light in the dark.** A small cube's square frame glows softly; it tells you you're on air, how long you've been at the PC, what the sky is doing. Everything around the light stays quiet: no glow on controls, no motion for its own sake, nothing cute, nothing that looks like a terminal.
 
 ![Lumos banner](banner.jpg)
 

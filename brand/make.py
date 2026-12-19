@@ -159,7 +159,6 @@ def banner(w, h, path, wm_h, tagline_size):
     lx = int(w * 0.11)
     c.paste(wm, (lx, int(h * 0.34)), wm)
     d.text((lx + 4, int(h * 0.34) + wm_h + int(h * 0.06)), "A light for your desk.", font=mono(tagline_size), fill=GREY)
-    d.text((lx + 4, int(h * 0.34) + wm_h + int(h * 0.06) + int(tagline_size * 1.7)), "On air when you are.", font=mono(tagline_size), fill=DIM)
     c.save(path, quality=92)
 
 

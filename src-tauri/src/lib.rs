@@ -531,8 +531,8 @@ fn show_window(app: &AppHandle) {
     }
     let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("Lumos")
-        .inner_size(980.0, 760.0)
-        .min_inner_size(820.0, 620.0)
+        .inner_size(1180.0, 760.0)
+        .min_inner_size(880.0, 640.0)
         .background_color(tauri::window::Color(10, 10, 14, 255))
         .build();
 }

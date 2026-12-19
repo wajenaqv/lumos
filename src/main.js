@@ -52,16 +52,59 @@ const HINTS = {
   message: "Someone wrote to you on Discord: for 7 seconds.",
   standby: "When this PC is off, the cube draws its own clock in your colours.",
 };
-
-$("#screens").onclick = (e) => {
-  const b = e.target.closest("button");
-  if (!b) return;
-  which = b.dataset.s;
-  for (const x of $("#screens").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
-  $("#try").hidden = which === "now" || which === "standby";
-  $("#screen-hint").textContent = HINTS[which];
-  draw();
+// each section, and the cube's screens it shapes (the first is shown when it opens)
+const SECTIONS = {
+  light: [["now", "Now"], ["rest", "At rest"], ["standby", "PC off"]],
+  weather: [["rest", "At rest"]],
+  onair: [["air", "On air"]],
+  discord: [["muted", "Muted"], ["deaf", "Deafened"], ["message", "Message"], ["air", "Live"]],
+  time: [["rest", "At rest"]],
+  cube: [["standby", "PC off"], ["now", "Now"]],
 };
+let section = "light";
+
+function view(w) {
+  which = w;
+  for (const b of $("#views").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.s === w));
+  $("#try").hidden = w === "now" || w === "standby";
+  $("#screen-hint").textContent = HINTS[w];
+  draw();
+}
+
+function open(name) {
+  section = name;
+  for (const b of $("#menu").querySelectorAll("button")) b.setAttribute("aria-current", String(b.dataset.go === name));
+  for (const k of Object.keys(SECTIONS)) $(`#p-${k}`).hidden = k !== name;
+  const views = SECTIONS[name];
+  const box = $("#views");
+  box.textContent = "";
+  if (views.length > 1) {
+    for (const [w, label] of views) {
+      const b = Object.assign(document.createElement("button"), { textContent: label });
+      b.dataset.s = w;
+      b.onclick = () => view(w);
+      box.append(b);
+    }
+  }
+  view(views[0][0]);
+}
+document.addEventListener("click", (e) => {
+  const go = e.target.closest("[data-go]");
+  if (!go) return;
+  e.preventDefault();
+  open(go.dataset.go);
+});
+$("#menu").addEventListener("keydown", (e) => {
+  const items = [...$("#menu").querySelectorAll("button")];
+  const i = items.indexOf(document.activeElement);
+  if (i < 0) return;
+  const next = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+  if (!next) return;
+  e.preventDefault();
+  const t = items[(i + next + items.length) % items.length];
+  t.focus();
+  open(t.dataset.go);
+});
 $("#try").onclick = () => call("try_on_cube", { which }).then(() => said("On the cube for 6 seconds."), failed);
 
 // ---------- saying what happened ----------
@@ -96,10 +139,8 @@ function save(note) {
 function swatches() {
   const box = $("#swatches");
   box.textContent = "";
-  let current = "Your own";
   for (const [name, a, b] of PRESETS) {
     const on = same(settings.frame, [a, b]);
-    if (on) current = name;
     const s = document.createElement("button");
     s.className = "swatch";
     s.setAttribute("aria-pressed", String(on));
@@ -115,7 +156,6 @@ function swatches() {
     };
     box.append(s);
   }
-  $("#light-name").textContent = current;
 }
 function light() {
   swatches();
@@ -308,8 +348,7 @@ async function refresh() {
   const c = app.cube;
   $("#status").classList.toggle("up", c.connected);
   $("#status span").textContent = c.connected ? "Cube connected" : c.problem || "Cube not connected: set it up";
-  $("#status").setAttribute("href", "#cube");
-  $("#cube-state").textContent = c.connected ? `Firmware ${c.version} · ${c.address}` : "not connected";
+  $("#cube-state").textContent = c.connected ? `Connected · firmware ${c.version} · ${c.address}` : "Not connected yet.";
   const port = settings.port === 8766 ? "" : ` port ${settings.port}`;
   $("#connect").hidden = c.connected;
   $("#pc-address").textContent = (app.addresses[0] || "this PC's address") + (port ? `:${settings.port}` : "");
@@ -317,20 +356,24 @@ async function refresh() {
 
   const w = app.weather;
   const deg = (v) => (settings.fahrenheit ? Math.round((v * 9) / 5 + 32) : Math.round(v)) + "°";
-  $("#now-today").textContent = `${dur(app.minutes_today)} · ${app.present ? "here" : "away"}`;
-  $("#now-weather").textContent = !settings.place ? "no place set" : w ? `${deg(w.temp_c)}, feels ${deg(w.feels_c)}` : app.weather_note ? "can't reach the service" : "fetching…";
-  $("#now-mic").textContent = app.microphone.length ? app.microphone.join(", ") : "not in use";
+  const preset = PRESETS.find(([, a, b]) => same(settings.frame, [a, b]));
+  $("#sum-light").textContent = `${preset ? preset[0] : "Your own"} · ${settings.brightness}%`;
+  const town = settings.place ? settings.place.name.split(",")[0] : "";
+  $("#sum-weather").textContent = !settings.place ? "no place set" : w ? `${town} · ${deg(w.temp_c)}` : app.weather_note ? `${town} · can't reach it` : `${town} · fetching…`;
+  $("#sum-onair").textContent = !settings.on_air_mic ? "microphone ignored" : app.microphone.filter((n) => !settings.ignore.includes(n)).length ? "on air now" : "microphone not in use";
   const d = app.discord;
   const linked = d.linked;
-  $("#now-discord").textContent = linked ? (d.in_voice ? `${d.channel || "voice"} · ${d.deaf ? "deafened" : d.mute ? "muted" : "live"}` : "not in voice") : settings.discord.client_id ? d.note || "linking…" : "not linked";
-  $("#discord-state").textContent = linked ? "linked" : settings.discord.client_id ? d.note || "linking…" : "";
+  $("#sum-discord").textContent = linked ? (d.in_voice ? `${d.channel || "voice"} · ${d.deaf ? "deafened" : d.mute ? "muted" : "live"}` : "linked · not in voice") : settings.discord.client_id ? d.note || "linking…" : "not linked";
+  $("#sum-time").textContent = `${dur(app.minutes_today)} today · ${app.present ? "here" : "away"}`;
+  $("#today-big").textContent = dur(app.minutes_today);
+  $("#sum-cube").textContent = c.connected ? `connected · ${c.address}` : "not connected";
   const hasKeys = !!settings.discord.client_id;
   $("#discord-linked").hidden = !hasKeys;
   $("#discord-unlinked").hidden = hasKeys;
   for (const id of ["#discord-on", "#discord-call", "#discord-messages"]) $(id).disabled = !linked;
   if (document.activeElement?.closest("#mic-candidates") == null) candidates();
   $("#autostart").checked = app.autostart;
-  $("#version").textContent = `Lumos ${app.version}`;
+  $("#version").textContent = `Lumos ${app.version}.`;
   if (which === "now") draw();
 }
 
@@ -351,6 +394,6 @@ for (const h of document.querySelectorAll("h2")) {
   h.replaceChildren(svg, label);
 }
 
-$("#screen-hint").textContent = HINTS.now;
+open("light");
 refresh();
 setInterval(refresh, 2000);

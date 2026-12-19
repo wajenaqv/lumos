@@ -9,40 +9,34 @@
 <body>
 <header>
   <img class="wordmark" src="/wordmark-light.svg" alt="Lumos">
-  <a class="status" id="status" href="#cube"><i class="dot"></i><span>Looking for the cube…</span></a>
+  <a class="status" id="status" href="#" data-go="cube"><i class="dot"></i><span>Looking for the cube…</span></a>
 </header>
 
 <main>
-  <!-- the cube: what it shows now, each of its screens, and what Lumos sees right now -->
-  <aside class="stage">
+  <!-- the menu: each part of what the cube does, with how it is set now -->
+  <nav class="menu" id="menu" aria-label="Settings">
+    <button data-go="light" aria-current="true"><h2>Light</h2><small id="sum-light"></small></button>
+    <button data-go="weather"><h2>Weather</h2><small id="sum-weather"></small></button>
+    <button data-go="onair"><h2>On air</h2><small id="sum-onair"></small></button>
+    <button data-go="discord"><h2>Discord</h2><small id="sum-discord"></small></button>
+    <button data-go="time"><h2>Time at the PC</h2><small id="sum-time"></small></button>
+    <button data-go="cube"><h2>Cube</h2><small id="sum-cube"></small></button>
+  </nav>
+
+  <!-- the cube, showing the screen the open section changes -->
+  <div class="stage">
     <div class="cube"><canvas id="screen" width="240" height="240" role="img" aria-label="The cube's screen"></canvas></div>
-    <div class="screens" id="screens" role="group" aria-label="Look at a screen">
-      <button data-s="now" class="live" aria-pressed="true">Now</button>
-      <div class="samples">
-        <button data-s="rest" aria-pressed="false">At rest</button>
-        <button data-s="air" aria-pressed="false">On air</button>
-        <button data-s="muted" aria-pressed="false">Muted</button>
-        <button data-s="deaf" aria-pressed="false">Deafened</button>
-        <button data-s="message" aria-pressed="false">Message</button>
-        <button data-s="standby" aria-pressed="false">PC off</button>
-      </div>
-    </div>
+    <div class="views" id="views" role="group" aria-label="Screens"></div>
     <p class="hint" id="screen-hint"></p>
     <button class="quiet-btn" id="try" hidden>Show this on the cube for 6 s</button>
+  </div>
 
-    <dl class="now" aria-live="polite">
-      <div><dt>Today</dt><dd id="now-today">–</dd></div>
-      <div><dt>Weather</dt><dd id="now-weather">–</dd></div>
-      <div><dt>Microphone</dt><dd id="now-mic">–</dd></div>
-      <div><dt>Discord</dt><dd id="now-discord">–</dd></div>
-    </dl>
-  </aside>
-
-  <div class="settings">
+  <!-- the open section's settings -->
+  <div class="panel">
     <p class="saved" id="saved" role="status"></p>
 
-    <section>
-      <div class="head"><h2>Light</h2><span class="aside" id="light-name"></span></div>
+    <section id="p-light">
+      <p class="lead">The frame's colours, and how bright the cube is. The cube's own clock uses them too.</p>
       <div class="swatches" id="swatches" role="group" aria-label="The frame's colours"></div>
       <div class="row">
         <label class="grow" for="brightness">Brightness</label>
@@ -54,20 +48,19 @@
         <div class="row">
           <label class="pick">From <input type="color" id="c1"></label>
           <label class="pick">to <input type="color" id="c2"></label>
-          <button class="link" id="reset-light">Back to Neon, 80%</button>
         </div>
+        <button class="link" id="reset-light">Back to Neon, 80%</button>
       </details>
     </section>
 
-    <section>
-      <div class="head"><h2>Weather</h2></div>
+    <section id="p-weather" hidden>
+      <p class="lead">Where the weather on the cube is for.</p>
       <div class="place" id="place">
         <span id="place-name"></span>
-        <button class="link" id="place-change">Change</button>
-        <button class="link" id="place-remove">Remove</button>
+        <span class="row"><button class="link" id="place-change">Change</button><button class="link" id="place-remove">Remove</button></span>
       </div>
       <div class="row" id="place-search">
-        <input class="grow" id="place-q" placeholder="Search for your city or area" autocomplete="off" aria-label="Search for a place">
+        <input class="grow" id="place-q" placeholder="Your city or area" autocomplete="off" aria-label="Search for a place">
         <button class="quiet-btn" id="place-go">Search</button>
       </div>
       <ul class="results" id="places"></ul>
@@ -75,22 +68,20 @@
         <div class="segmented" role="group" aria-label="Units">
           <button id="unit-c" aria-pressed="true">°C</button><button id="unit-f" aria-pressed="false">°F</button>
         </div>
-        <label class="toggle"><input type="checkbox" id="show-feels"><span>Show "feels like"</span></label>
       </div>
+      <label class="toggle"><input type="checkbox" id="show-feels"><span>Show "feels like"</span></label>
     </section>
 
-    <section>
-      <div class="head"><h2>On air</h2></div>
+    <section id="p-onair" hidden>
+      <p class="lead">The whole screen turns red while a program uses your microphone.</p>
       <label class="toggle"><input type="checkbox" id="on-air-mic"><span>A program using the microphone puts me on air</span></label>
-      <div class="sub">
-        <p class="label">Never count these</p>
-        <div class="chips" id="ignore"></div>
-        <p class="small" id="mic-candidates"></p>
-      </div>
+      <p class="label">Never count these</p>
+      <div class="chips" id="ignore"></div>
+      <p class="small" id="mic-candidates"></p>
     </section>
 
-    <section>
-      <div class="head"><h2>Discord</h2><span class="aside" id="discord-state"></span></div>
+    <section id="p-discord" hidden>
+      <p class="lead">Muted, deafened, live in a voice channel, and who wrote to you.</p>
       <div id="discord-linked">
         <label class="toggle"><input type="checkbox" id="discord-on"><span>Show muted, deafened and live in voice</span></label>
         <label class="toggle"><input type="checkbox" id="discord-call"><span>Show who's in the call and for how long</span></label>
@@ -98,7 +89,7 @@
         <button class="link" id="discord-unlink">Unlink Discord</button>
       </div>
       <div id="discord-unlinked">
-        <p class="small">Lumos can read your mute, deafen and voice-channel state from the Discord app on this PC. It needs an application of your own on Discord's developer site: a two-minute setup.</p>
+        <p class="small">Lumos reads your mute, deafen and voice-channel state from the Discord app on this PC. It needs an application of your own on Discord's developer site: two minutes, once.</p>
         <details class="more" id="discord-setup">
           <summary>Link Discord</summary>
           <ol>
@@ -114,36 +105,32 @@
       </div>
     </section>
 
-    <section>
-      <div class="head"><h2>Time at the PC</h2></div>
+    <section id="p-time" hidden>
+      <p class="lead">How long you've been at this PC today. It starts again at 4 am.</p>
+      <p class="big" id="today-big"></p>
       <div class="row">
         <label for="away">Away after</label>
         <select id="away">
           <option value="3">3 minutes</option><option value="5">5 minutes</option><option value="10">10 minutes</option>
           <option value="15">15 minutes</option><option value="30">30 minutes</option>
         </select>
-        <span class="small">without the keyboard or mouse</span>
       </div>
       <p class="small" id="away-help"></p>
     </section>
 
-    <section id="cube">
-      <div class="head"><h2>Cube</h2><span class="aside" id="cube-state"></span></div>
+    <section id="p-cube" hidden>
+      <p class="lead">The cube connects to this PC by itself, over Wi-Fi.</p>
+      <p class="line" id="cube-state"></p>
       <div class="connect" id="connect">
         <p>In the cube's settings page, set the PC address to</p>
         <div class="row"><code class="big" id="pc-address"></code><button class="quiet-btn" id="copy-address">Copy</button></div>
         <p class="small" id="other-addresses"></p>
       </div>
       <label class="toggle"><input type="checkbox" id="h24"><span>24-hour clock when this PC is off</span></label>
-    </section>
-
-    <section>
-      <div class="head"><h2>App</h2></div>
-      <label class="toggle"><input type="checkbox" id="autostart"><span>Start with Windows</span></label>
+      <label class="toggle"><input type="checkbox" id="autostart"><span>Start Lumos with Windows</span></label>
       <p class="small">Lumos lives in the tray by the clock. Closing this window keeps it running; Quit is in the tray menu.</p>
+      <p class="small" id="version"></p>
     </section>
-
-    <footer id="version"></footer>
   </div>
 </main>
 </body>

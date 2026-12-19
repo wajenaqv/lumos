@@ -478,6 +478,10 @@ fn set_settings(app: AppHandle, l: tauri::State<Arc<Lumos>>, mut settings: Setti
     if (settings.frame, settings.h24, settings.brightness) != (old.frame, old.h24, old.brightness) {
         l.tell_cube();
     }
+    if settings.frame != old.frame {
+        // the screens don't name their colours: paint again even though what they say is the same
+        *l.shown.lock().unwrap() = None;
+    }
     l.poke();
     std::fs::metadata(config_dir(&app).join("settings.json")).map(|_| ()).map_err(|e| format!("couldn't save the settings: {e}"))
 }

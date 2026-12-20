@@ -31,6 +31,21 @@
     <button class="quiet-btn" id="try" hidden>Show this on the cube for 6 s</button>
   </div>
 
+  <!-- with Time open: your history, in place of the cube -->
+  <div class="history" id="history" hidden>
+    <div>
+      <h3>The last 7 days <span id="week-range"></span></h3>
+      <div class="week" id="week"></div>
+    </div>
+    <div class="year" id="year">
+      <h3>The year <span>one square a day · brighter is longer</span></h3>
+      <div class="grid" id="grid" role="img" aria-label="The last twelve months, a square a day"></div>
+      <div class="months" id="months"></div>
+      <div class="legend">less <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> more <i class="l0 air"></i> on air over an hour</div>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+  </div>
+
   <!-- the open section's settings -->
   <div class="panel">
     <p class="saved" id="saved" role="status"></p>
@@ -106,8 +121,9 @@
     </section>
 
     <section id="p-time" hidden>
-      <p class="lead">How long you've been at this PC today. It starts again at 4 am.</p>
+      <p class="lead">How long you've been at this PC. Every day is kept, on this PC only.</p>
       <p class="big" id="today-big"></p>
+      <div class="stats" id="stats"></div>
       <div class="row">
         <label for="away">Away after</label>
         <select id="away">

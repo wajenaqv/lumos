@@ -73,6 +73,11 @@ function view(w) {
 
 function open(name) {
   section = name;
+  // Time shows your history where the cube usually is
+  $(".stage").hidden = name === "time";
+  $("main").classList.toggle("wide", name === "time");
+  $("#history").hidden = name !== "time";
+  if (name === "time") loadHistory();
   for (const b of $("#menu").querySelectorAll("button")) b.setAttribute("aria-current", String(b.dataset.go === name));
   for (const k of Object.keys(SECTIONS)) $(`#p-${k}`).hidden = k !== name;
   const views = SECTIONS[name];
@@ -384,6 +389,170 @@ function day(timeline, now) {
   $("#day-total").textContent = `${dur(app.minutes_today)} at the PC${air ? ` · ${dur(air)} on air` : ""}`;
 }
 
+// ---------- history (Time) ----------
+
+let past = []; // [{ day, seconds, minutes }], oldest first, today last
+let pastAt = 0;
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const dateOf = (key) => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d, 12); };
+const keyOf = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+const addDays = (dt, n) => new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + n, 12);
+const onAirOf = (m) => (m.match(/3/g) || []).length;
+const label = (dt) => `${DAYS[dt.getDay()]} ${dt.getDate()} ${MONTHS[dt.getMonth()]}`;
+
+function strip(svg, minutes, upto = 1440) {
+  svg.setAttribute("viewBox", "0 0 1440 20");
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.textContent = "";
+  const cls = { 1: "t-away", 2: "t-here", 3: "t-air" };
+  for (let i = 0; i < upto; ) {
+    const v = +minutes[i] || 0;
+    let j = i + 1;
+    while (j < upto && (+minutes[j] || 0) === v) j++;
+    if (cls[v]) {
+      const r = document.createElementNS(NS, "rect");
+      r.setAttribute("x", i);
+      r.setAttribute("width", j - i);
+      r.setAttribute("y", v === 1 ? 7 : 0);
+      r.setAttribute("height", v === 1 ? 6 : 20);
+      r.setAttribute("class", cls[v]);
+      svg.append(r);
+    }
+    i = j;
+  }
+}
+
+async function loadHistory(force) {
+  if (!force && Date.now() - pastAt < 30000 && past.length) return drawHistory();
+  try {
+    past = await call("history");
+    pastAt = Date.now();
+  } catch {
+    return;
+  }
+  drawHistory();
+}
+
+function drawHistory() {
+  if (!past.length) return;
+  const byDay = new Map(past.map((d) => [d.day, d]));
+  const todayKey = past[past.length - 1].day;
+  const today = dateOf(todayKey);
+  const now = app?.minute_now ?? 1440;
+  const secs = (d) => (d.day === todayKey && app ? app.minutes_today * 60 : d.seconds);
+
+  // the last seven days
+  const week = $("#week");
+  week.textContent = "";
+  const first = addDays(today, -6);
+  $("#week-range").textContent = `${label(first)} – ${label(today)}`;
+  let weekSecs = 0, weekAir = 0;
+  for (let k = 0; k < 7; k++) {
+    const dt = addDays(first, k);
+    const key = keyOf(dt);
+    const d = byDay.get(key);
+    const isToday = key === todayKey;
+    week.append(Object.assign(document.createElement("span"), { className: "d" + (isToday ? " today" : ""), textContent: isToday ? "Today" : `${DAYS[dt.getDay()]} ${dt.getDate()}` }));
+    const svg = document.createElementNS(NS, "svg");
+    strip(svg, d ? d.minutes : "", isToday ? now : 1440);
+    week.append(svg);
+    const tot = document.createElement("span");
+    if (d) {
+      const air = onAirOf(isToday ? d.minutes.slice(0, now) : d.minutes);
+      weekSecs += secs(d);
+      weekAir += air;
+      tot.className = "tot";
+      tot.innerHTML = `${dur(Math.round(secs(d) / 60))}${air ? `<small>${dur(air)}</small>` : ""}`;
+    } else {
+      tot.className = "none";
+      tot.textContent = "–";
+    }
+    week.append(tot);
+  }
+  const hours = document.createElement("div");
+  hours.className = "hours";
+  for (const [h, t] of [[0, "4 am"], [4, "8 am"], [8, "noon"], [12, "4 pm"], [16, "8 pm"], [20, "midnight"]]) {
+    const sp = Object.assign(document.createElement("span"), { textContent: t });
+    sp.style.left = `${(h / 24) * 100}%`;
+    hours.append(sp);
+  }
+  week.append(document.createElement("span"), hours);
+
+  // the year: 53 weeks, Monday at the top, this week last
+  const grid = $("#grid");
+  grid.textContent = "";
+  const monday = addDays(today, -((today.getDay() + 6) % 7));
+  const start = addDays(monday, -52 * 7);
+  const months = $("#months");
+  months.textContent = "";
+  let lastMonth = -1;
+  for (let c = 0; c < 53; c++) {
+    const colStart = addDays(start, c * 7);
+    if (colStart.getMonth() !== lastMonth) {
+      lastMonth = colStart.getMonth();
+      if (c < 51) {
+        const sp = Object.assign(document.createElement("span"), { textContent: MONTHS[lastMonth] });
+        sp.style.left = `${(c / 53) * 100}%`;
+        months.append(sp);
+      }
+    }
+    for (let r = 0; r < 7; r++) {
+      const dt = addDays(colStart, r);
+      const key = keyOf(dt);
+      const i = document.createElement("i");
+      if (dt > today) i.className = "future";
+      else {
+        const d = byDay.get(key);
+        if (d) {
+          const h = secs(d) / 3600;
+          i.className = `kept ${h < 1 ? "l0" : h < 4 ? "l1" : h < 6 ? "l2" : h < 8 ? "l3" : "l4"}${onAirOf(d.minutes) > 60 ? " air" : ""}${key === todayKey ? " today" : ""}`;
+          i.dataset.day = key;
+        }
+      }
+      grid.append(i);
+    }
+  }
+
+  // the numbers
+  const kept = past.filter((d) => secs(d) > 0);
+  const avg = kept.length ? kept.reduce((a, d) => a + secs(d), 0) / kept.length : 0;
+  const monthKey = todayKey.slice(0, 7);
+  const monthSecs = past.filter((d) => d.day.startsWith(monthKey)).reduce((a, d) => a + secs(d), 0);
+  const longest = kept.reduce((a, d) => (!a || secs(d) > secs(a) ? d : a), null);
+  const h = (sec) => dur(Math.round(sec / 60));
+  $("#stats").innerHTML = [
+    [h(weekSecs), "last 7 days"],
+    [h(avg), "average day"],
+    [h(monthSecs), MONTHS[today.getMonth()]],
+    [longest ? h(secs(longest)) : "–", longest ? `longest · ${label(dateOf(longest.day))}` : "longest"],
+    [dur(weekAir), "on air, last 7 days", "air"],
+    [`${kept.length} ${kept.length === 1 ? "day" : "days"}`, "kept so far"],
+  ].map(([b, t, c]) => `<div class="${c || ""}"><b>${b}</b><span>${t}</span></div>`).join("");
+}
+
+// a day's card, on hovering its square
+$("#grid").addEventListener("mouseover", (e) => {
+  const cell = e.target.closest("i.kept");
+  const tip = $("#tip");
+  if (!cell) { tip.hidden = true; return; }
+  const d = past.find((x) => x.day === cell.dataset.day);
+  if (!d) return;
+  const isToday = d.day === past[past.length - 1].day;
+  const m = isToday && app ? d.minutes.slice(0, app.minute_now) : d.minutes;
+  const firstIn = m.search(/[23]/), lastOut = m.length - 1 - [...m].reverse().join("").search(/[23]/);
+  const clock = (min) => { const t = (min + 240) % 1440, hh = Math.floor(t / 60), mm = String(t % 60).padStart(2, "0"); return `${((hh + 11) % 12) + 1}:${mm} ${hh < 12 ? "am" : "pm"}`; };
+  const air = onAirOf(m);
+  const secs = isToday && app ? app.minutes_today * 60 : d.seconds;
+  tip.innerHTML = `<div class="row2"><b>${isToday ? "Today" : label(dateOf(d.day))}</b><span>${dur(Math.round(secs / 60))}${air ? ` · <span class="air-t">${dur(air)} on air</span>` : ""}</span></div><svg></svg>${firstIn >= 0 ? `<div class="row2"><span>first in ${clock(firstIn)}</span><span>last out ${clock(lastOut)}</span></div>` : ""}`;
+  strip(tip.querySelector("svg"), d.minutes, isToday && app ? app.minute_now : 1440);
+  tip.hidden = false;
+  const r = cell.getBoundingClientRect(), y = $("#year").getBoundingClientRect();
+  tip.style.left = `${Math.max(0, Math.min(y.width - tip.offsetWidth, r.left - y.left - tip.offsetWidth / 2))}px`;
+  tip.style.top = `${r.top - y.top - tip.offsetHeight - 10}px`;
+});
+$("#grid").addEventListener("mouseleave", () => ($("#tip").hidden = true));
+
 // ---------- what the app says ----------
 
 async function refresh() {
@@ -418,6 +587,7 @@ async function refresh() {
   $("#sum-time").textContent = `${dur(app.minutes_today)} today · ${app.present ? "here" : "away"}`;
   $("#today-big").textContent = dur(app.minutes_today);
   day(app.timeline || [], app.minute_now || 0);
+  if (section === "time") loadHistory();
   $("#sum-cube").textContent = c.connected ? `connected · ${c.address}` : "not connected";
   const hasKeys = !!settings.discord.client_id;
   $("#discord-linked").hidden = !hasKeys;

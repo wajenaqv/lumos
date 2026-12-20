@@ -111,6 +111,43 @@ struct Today {
     minutes: Vec<u8>,
 }
 
+/// A finished day, kept for good: its time at the PC, and the day minute by minute as a string of
+/// digits (see Today.minutes), 1,440 long.
+#[derive(Clone, Default, Serialize, Deserialize)]
+struct Day {
+    seconds: f64,
+    minutes: String,
+}
+
+fn day_of(t: &Today) -> Day {
+    let mut m: Vec<u8> = t.minutes.clone();
+    m.resize(1440, 0);
+    Day { seconds: t.seconds, minutes: m.iter().map(|v| (b'0' + v.min(&3)) as char).collect() }
+}
+
+fn load_history(data: &std::path::Path) -> std::collections::BTreeMap<String, Day> {
+    std::fs::read_to_string(data.join("history.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+
+/// Files a finished day into the history (once; a day already there is kept as it is unless this
+/// one has more in it).
+fn archive(data: &std::path::Path, t: &Today) {
+    if t.day.is_empty() || (t.seconds <= 0.0 && t.minutes.iter().all(|v| *v == 0)) {
+        return;
+    }
+    let mut h = load_history(data);
+    let new = day_of(t);
+    if h.get(&t.day).is_some_and(|old| old.seconds >= new.seconds) {
+        return;
+    }
+    h.insert(t.day.clone(), new);
+    let _ = std::fs::create_dir_all(data);
+    let tmp = data.join("history.json.new");
+    if std::fs::write(&tmp, serde_json::to_string(&h).unwrap()).is_ok() {
+        let _ = std::fs::rename(&tmp, data.join("history.json"));
+    }
+}
+
 /// Minutes since the day started (4 am), 0..1440.
 fn minute_now() -> usize {
     ((now_s() as i64 + local_offset_s() - 4 * 3600).rem_euclid(86400) / 60) as usize
@@ -335,6 +372,7 @@ fn engine(l: Arc<Lumos>, wake: Receiver<()>, hello: Receiver<()>) {
             let mut t = l.today.lock().unwrap();
             let day = day_now();
             if t.day != day {
+                archive(&l.data, &t); // yesterday, kept for good
                 *t = Today { day, seconds: 0.0, minutes: Vec::new() };
                 since_touch = 0.0;
             }
@@ -532,6 +570,24 @@ fn try_on_cube(l: tauri::State<Arc<Lumos>>, which: String) {
     }
 }
 
+#[derive(Serialize)]
+struct HistoryDay {
+    day: String,
+    seconds: f64,
+    minutes: String,
+}
+
+/// Every kept day, oldest first, today last.
+#[tauri::command]
+fn history(l: tauri::State<Arc<Lumos>>) -> Vec<HistoryDay> {
+    let mut out: Vec<HistoryDay> = load_history(&l.data).into_iter().map(|(day, d)| HistoryDay { day, seconds: d.seconds, minutes: d.minutes }).collect();
+    let t = l.today.lock().unwrap().clone();
+    out.retain(|d| d.day != t.day);
+    let d = day_of(&t);
+    out.push(HistoryDay { day: t.day, seconds: d.seconds, minutes: d.minutes });
+    out
+}
+
 /// Forgets the Discord application and its token.
 #[tauri::command]
 fn discord_unlink(app: AppHandle, l: tauri::State<Arc<Lumos>>) {
@@ -628,7 +684,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_window(app)))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
-        .invoke_handler(tauri::generate_handler![state, set_settings, search_places, preview, try_on_cube, set_autostart, discord_unlink])
+        .invoke_handler(tauri::generate_handler![state, set_settings, search_places, preview, try_on_cube, set_autostart, discord_unlink, history])
         .setup(|app| {
             let handle = app.handle().clone();
             #[allow(unused_mut)] // (changed only in release builds)
@@ -643,7 +699,12 @@ pub fn run() {
             }
             let data = handle.path().app_data_dir().unwrap_or_else(|_| PathBuf::from("."));
             let today: Today = std::fs::read_to_string(data.join("time.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-            let today = if today.day == day_now() { today } else { Today { day: day_now(), seconds: 0.0, minutes: Vec::new() } };
+            let today = if today.day == day_now() {
+                today
+            } else {
+                archive(&data, &today); // the last day Lumos ran, kept before starting a new one
+                Today { day: day_now(), seconds: 0.0, minutes: Vec::new() }
+            };
 
             let (wake_tx, wake_rx) = channel();
             let (weather_tx, weather_rx) = channel();

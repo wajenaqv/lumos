@@ -1,6 +1,6 @@
 [package]
 name = "lumos"
-version = "0.1.0"
+version = "0.1.1"
 description = "A small Wi-Fi cube that shows when you're on air, your time at the PC and the weather"
 authors = ["Mohammad Wajih"]
 license = "MIT"

@@ -22,6 +22,7 @@ pub fn playing() -> bool {
 
 #[cfg(windows)]
 mod win {
+    use std::cell::RefCell;
     use windows::core::Interface;
     use windows::Media::Control::{GlobalSystemMediaTransportControlsSessionManager as Manager, GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status};
     use windows::Win32::Foundation::CloseHandle;
@@ -87,16 +88,33 @@ mod win {
         names
     }
 
+    thread_local! {
+        /// Windows' list of players, kept: asking for a new one each time leaks threads,
+        /// here and in Windows' own media service.
+        static PLAYERS: RefCell<Option<Manager>> = const { RefCell::new(None) };
+    }
+
     /// Something is playing (in any player that tells Windows: Spotify, browsers, ...).
     pub fn playing() -> bool {
-        let Ok(op) = Manager::RequestAsync() else { return false };
-        let Ok(m) = op.get() else { return false };
-        let Ok(sessions) = m.GetSessions() else { return false };
-        for s in sessions {
+        PLAYERS.with_borrow_mut(|kept| {
+            let answer = any_playing(kept);
+            if answer.is_err() {
+                *kept = None; // the media service may have restarted: a new list next time
+            }
+            answer.unwrap_or(false)
+        })
+    }
+
+    fn any_playing(kept: &mut Option<Manager>) -> windows::core::Result<bool> {
+        let players = match kept {
+            Some(m) => m,
+            None => kept.insert(Manager::RequestAsync()?.get()?),
+        };
+        for s in players.GetSessions()? {
             if s.GetPlaybackInfo().and_then(|i| i.PlaybackStatus()).ok() == Some(Status::Playing) {
-                return true;
+                return Ok(true);
             }
         }
-        false
+        Ok(false)
     }
 }

@@ -211,7 +211,6 @@ pub struct Lumos {
     weather: Mutex<Option<weather::Now>>,
     weather_note: Mutex<String>,
     microphone: Mutex<Vec<String>>,
-    playing: Mutex<bool>,
     idle: Mutex<u64>,
     present: Mutex<bool>,
     today: Mutex<Today>,
@@ -335,7 +334,8 @@ impl Lumos {
 /// Paints and sends whenever what the cube should show changes; senses the PC every 2 s.
 fn engine(l: Arc<Lumos>, wake: Receiver<()>, hello: Receiver<()>) {
     let mut last_sense = Instant::now() - Duration::from_secs(60);
-    let mut last_play = Instant::now() - Duration::from_secs(60);
+    let mut playing = false; // only known, and only asked, once you've been idle past the limit
+    let mut last_play: Option<Instant> = None;
     let mut last_tick = Instant::now();
     let mut since_touch = 0.0f64; // seconds counted since the keyboard or mouse was last touched
     let mut last_save = Instant::now();
@@ -349,10 +349,6 @@ fn engine(l: Arc<Lumos>, wake: Receiver<()>, hello: Receiver<()>) {
             *l.shown.lock().unwrap() = None;
             l.tell_cube();
         }
-        if last_play.elapsed() >= Duration::from_secs(5) {
-            last_play = Instant::now();
-            *l.playing.lock().unwrap() = senses::playing();
-        }
         if last_sense.elapsed() >= Duration::from_secs(2) {
             last_sense = Instant::now();
             let mic = senses::recording();
@@ -363,8 +359,15 @@ fn engine(l: Arc<Lumos>, wake: Receiver<()>, hello: Receiver<()>) {
             let idle = senses::idle_seconds();
             *l.idle.lock().unwrap() = idle;
             let set = l.settings.lock().unwrap().clone();
-            let playing = *l.playing.lock().unwrap();
-            let limit = set.away_minutes.max(1) as u64 * 60 * if playing { 6 } else { 1 };
+            let away = set.away_minutes.max(1) as u64 * 60;
+            if idle < away {
+                playing = false;
+                last_play = None;
+            } else if last_play.is_none_or(|t| t.elapsed() >= Duration::from_secs(60)) {
+                playing = senses::playing();
+                last_play = Some(Instant::now());
+            }
+            let limit = away * if playing { 6 } else { 1 };
             let here = idle < limit;
             // (not a screen tried out from the window; and before taking today: want() reads it)
             let trying = l.trying.lock().unwrap().as_ref().is_some_and(|(_, until)| Instant::now() < *until);
@@ -722,7 +725,6 @@ pub fn run() {
                 weather: Mutex::new(None),
                 weather_note: Mutex::new(String::new()),
                 microphone: Mutex::new(Vec::new()),
-                playing: Mutex::new(false),
                 idle: Mutex::new(0),
                 present: Mutex::new(false),
                 today: Mutex::new(today),
